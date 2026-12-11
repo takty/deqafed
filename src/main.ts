@@ -7,10 +7,19 @@ const languages = ['en', 'ja'] as const;
 type Language = typeof languages[number];
 const resources: Record<Language, typeof en> = { en, ja };
 type EditorOption = keyof typeof en.editorOptions;
-type EditorSettings = Record<EditorOption, boolean> & { language: Language };
+type EditorSettings = Record<EditorOption, boolean> & { language: Language; fontFamily: string };
 
 const editorOptionKeys = Object.keys(en.editorOptions) as EditorOption[];
+const availableFontFamilies = await invoke<string[]>('list_monospace_fonts');
+const fontChoiceKeys = ['monospace', ...availableFontFamilies.filter(name => name !== 'monospace')];
 const editorSettingsKey = 'deqafed.editorSettings';
+const legacyFontFamilies = new Map([
+  ['"Consolas", monospace', 'Consolas'],
+  ['"Cascadia Mono", monospace', 'Cascadia Mono'],
+  ['"Cascadia Code", monospace', 'Cascadia Code'],
+  ['"Courier New", monospace', 'Courier New'],
+  ['"Lucida Console", monospace', 'Lucida Console'],
+]);
 const editorSettings = loadEditorSettings();
 let language = editorSettings.language ?? 'en';
 let messages = resources[language];
@@ -58,6 +67,12 @@ function loadEditorSettings(): Partial<EditorSettings> {
   try {
     const saved = JSON.parse(localStorage.getItem(editorSettingsKey) ?? 'null');
     if (saved?.language === 'en' || saved?.language === 'ja') settings.language = saved.language;
+    const savedFontFamily = typeof saved?.fontFamily === 'string'
+      ? legacyFontFamilies.get(saved.fontFamily) ?? saved.fontFamily
+      : undefined;
+    if (savedFontFamily === 'monospace' || availableFontFamilies.includes(savedFontFamily ?? '')) {
+      settings.fontFamily = savedFontFamily;
+    }
     for (const key of editorOptionKeys) {
       const value = saved?.[key];
       if (typeof value === 'boolean') settings[key] = value;
@@ -68,13 +83,19 @@ function loadEditorSettings(): Partial<EditorSettings> {
   return settings;
 }
 
+function cssFontFamily(family: string): string {
+  return family === 'monospace' ? family : `${CSS.escape(family)}, monospace`;
+}
+
 function toggleEditorOption(option: EditorOption): void {
   applyEditorSettings({ [option]: !active.editor.getSettings()[option] });
 }
 
 function applyEditorSettings(patch: Partial<EditorSettings>): void {
+  const editorPatch = { ...patch };
+  if (patch.fontFamily !== undefined) editorPatch.fontFamily = cssFontFamily(patch.fontFamily);
   for (const tab of documents) {
-    tab.editor.setSettings(patch);
+    tab.editor.setSettings(editorPatch);
   }
   Object.assign(editorSettings, patch);
   active?.editor.focus();
@@ -179,7 +200,9 @@ async function addTab(path: string | null = null, text = '', emptyTab?: Document
   try {
     const { createEditor } = await loadEditorModule();
     const editor = await createEditor(element, {
-      ...editorSettings, value: text, language, codeLanguage: 'java',
+      ...editorSettings,
+      fontFamily: cssFontFamily(editorSettings.fontFamily ?? 'monospace'),
+      value: text, language, codeLanguage: 'java',
     });
     const tab: DocumentTab = {
       path, untitledNumber: path === null ? nextUntitledNumber() : 0,
@@ -306,6 +329,8 @@ type MenuItem = {
 } | null;
 
 function closeMenus(): void {
+  menu.querySelectorAll<HTMLButtonElement>('.submenu-trigger[aria-expanded="true"]')
+    .forEach(trigger => trigger.setAttribute('aria-expanded', 'false'));
   menu.querySelectorAll('.open').forEach(item => item.classList.remove('open'));
 }
 
@@ -358,27 +383,24 @@ function renderMenu(): void {
     editorOptionItem('rulers'),
     null,
   ]);
-  const languageGroup = document.createElement('div');
-  languageGroup.setAttribute('role', 'group');
-  languageGroup.setAttribute('aria-label', labels.language);
-  const heading = document.createElement('div');
-  heading.className = 'menu-heading';
-  heading.setAttribute('aria-hidden', 'true');
-  heading.textContent = labels.language;
-  languageGroup.append(heading);
-  for (const choice of languages) {
-    const entry = document.createElement('button');
-    entry.className = 'menu-item';
-    entry.setAttribute('role', 'menuitemradio');
-    entry.setAttribute('aria-checked', String(choice === language));
-    entry.textContent = messages.languages[choice];
-    entry.addEventListener('click', () => {
-      closeMenus();
-      void run(() => setLanguage(choice));
-    });
-    languageGroup.append(entry);
-  }
-  views.append(languageGroup);
+  const selectedFontChoice = editorSettings.fontFamily ?? 'monospace';
+  views.append(renderFontSubmenu(
+    labels.fontFamily,
+    fontChoiceKeys,
+    selectedFontChoice,
+    choice => choice === 'monospace' ? labels.systemMonospace : choice,
+    choice => {
+      applyEditorSettings({ fontFamily: choice });
+      renderMenu();
+    },
+  ));
+  views.append(renderChoiceGroup(
+    labels.language,
+    languages,
+    language,
+    choice => messages.languages[choice],
+    setLanguage,
+  ));
   renderMenuGroup(labels.tools, [
     { label: labels.openTerminal, action: async () => {
       if (!active.path) {
@@ -388,6 +410,98 @@ function renderMenu(): void {
       await invoke('open_terminal', { path: active.path });
     } },
   ]);
+}
+
+function renderFontSubmenu(
+  name: string,
+  choices: readonly string[],
+  selected: string,
+  choiceLabel: (choice: string) => string,
+  onSelect: (choice: string) => void,
+): HTMLDivElement {
+  const submenu = document.createElement('div');
+  submenu.className = 'menu-submenu';
+  const trigger = document.createElement('button');
+  trigger.className = 'menu-item submenu-trigger';
+  trigger.setAttribute('role', 'menuitem');
+  trigger.setAttribute('aria-haspopup', 'menu');
+  trigger.setAttribute('aria-expanded', 'false');
+  const label = document.createElement('span');
+  label.textContent = name;
+  const current = document.createElement('span');
+  current.className = 'shortcut';
+  current.textContent = choiceLabel(selected);
+  trigger.append(label, current);
+  const popup = renderChoiceGroup(name, choices, selected, choiceLabel, onSelect);
+  popup.classList.add('menu-popup', 'menu-submenu-popup');
+  popup.setAttribute('role', 'menu');
+
+  const closeSiblingSubmenus = (): void => {
+    menu.querySelectorAll<HTMLElement>('.menu-submenu.open').forEach(open => {
+      if (open === submenu) return;
+      open.classList.remove('open');
+      open.querySelector<HTMLButtonElement>('.submenu-trigger')
+        ?.setAttribute('aria-expanded', 'false');
+    });
+  };
+  const setOpen = (open: boolean): void => {
+    if (open) closeSiblingSubmenus();
+    submenu.classList.toggle('open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+    submenu.classList.remove('open-left', 'open-up');
+    if (open) {
+      const bounds = popup.getBoundingClientRect();
+      if (bounds.right > window.innerWidth) submenu.classList.add('open-left');
+      if (bounds.bottom > window.innerHeight) submenu.classList.add('open-up');
+    }
+  };
+  let pointerWithin = false;
+  trigger.addEventListener('click', event => {
+    event.stopPropagation();
+    if (!submenu.classList.contains('open') || !pointerWithin) {
+      setOpen(!submenu.classList.contains('open'));
+    }
+  });
+  submenu.addEventListener('mouseenter', () => {
+    pointerWithin = true;
+    setOpen(true);
+  });
+  submenu.addEventListener('mouseleave', () => {
+    pointerWithin = false;
+    setOpen(false);
+  });
+  submenu.append(trigger, popup);
+  return submenu;
+}
+
+function renderChoiceGroup<Choice extends string>(
+  name: string,
+  choices: readonly Choice[],
+  selected: Choice,
+  choiceLabel: (choice: Choice) => string,
+  onSelect: (choice: Choice) => void,
+): HTMLDivElement {
+  const choiceGroup = document.createElement('div');
+  choiceGroup.setAttribute('role', 'group');
+  choiceGroup.setAttribute('aria-label', name);
+  const heading = document.createElement('div');
+  heading.className = 'menu-heading';
+  heading.setAttribute('aria-hidden', 'true');
+  heading.textContent = name;
+  choiceGroup.append(heading);
+  for (const choice of choices) {
+    const entry = document.createElement('button');
+    entry.className = 'menu-item';
+    entry.setAttribute('role', 'menuitemradio');
+    entry.setAttribute('aria-checked', String(choice === selected));
+    entry.textContent = choiceLabel(choice);
+    entry.addEventListener('click', () => {
+      closeMenus();
+      void run(() => onSelect(choice));
+    });
+    choiceGroup.append(entry);
+  }
+  return choiceGroup;
 }
 
 function renderMenuGroup(name: string, items: MenuItem[]): HTMLDivElement {

@@ -6,7 +6,13 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; backgrou
 .menu-button { height: 29px; padding: 0 12px; border: 0; background: transparent; font: inherit; }
 .menu-button:hover, .menu-group.open .menu-button { background: #ddd; }
 .menu-popup { display: none; position: absolute; top: 29px; left: 0; z-index: 10; min-width: 245px; padding: 4px 0; border: 1px solid #999; background: #fafafa; box-shadow: 2px 3px 6px #0003; }
-.menu-group.open .menu-popup { display: block; }
+.menu-group.open > .menu-popup, .menu-submenu.open > .menu-popup { display: block; }
+.menu-submenu { position: relative; }
+.menu-submenu-popup { top: 0; left: 100%; max-height: calc(100vh - 40px); overflow-y: auto; }
+.menu-submenu.open-left > .menu-submenu-popup { left: auto; right: 100%; }
+.menu-submenu.open-up > .menu-submenu-popup { top: auto; bottom: 0; }
+.submenu-trigger .shortcut { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.submenu-trigger::after { content: '\203A'; margin-left: auto; color: #666; }
 .menu-item { width: 100%; display: flex; justify-content: space-between; gap: 32px; border: 0; background: transparent; padding: 6px 22px; text-align: left; font: inherit; white-space: nowrap; }
 .menu-item:hover, .menu-item:focus { background: #dceaf9; outline: none; }
 .menu-item[role='menuitemcheckbox'], .menu-item[role='menuitemradio'] { position: relative; padding-left: 32px; }

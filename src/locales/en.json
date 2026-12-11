@@ -20,7 +20,9 @@
     "find": "Find",
     "replace": "Replace",
     "openTerminal": "Open Terminal in File Location",
-    "language": "Language"
+    "language": "Language",
+    "fontFamily": "Font",
+    "systemMonospace": "System monospace"
   },
   "languages": {
     "en": "English",

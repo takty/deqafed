@@ -6,6 +6,21 @@ struct OpenedFile {
     text: String,
 }
 
+#[tauri::command]
+fn list_monospace_fonts() -> Vec<String> {
+    let mut database = fontdb::Database::new();
+    database.load_system_fonts();
+
+    let mut families: Vec<String> = database
+        .faces()
+        .filter(|face| face.monospaced)
+        .flat_map(|face| face.families.iter().map(|(family, _)| family.clone()))
+        .collect();
+    families.sort_by_cached_key(|family| family.to_lowercase());
+    families.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    families
+}
+
 #[derive(serde::Serialize)]
 #[serde(tag = "key", content = "detail", rename_all = "camelCase")]
 enum CommandError {
@@ -105,7 +120,14 @@ fn open_terminal(path: String) -> Result<(), CommandError> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![open_file, read_dropped_file, save_file, confirm_save, open_terminal])
+        .invoke_handler(tauri::generate_handler![
+            list_monospace_fonts,
+            open_file,
+            read_dropped_file,
+            save_file,
+            confirm_save,
+            open_terminal
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -20,7 +20,9 @@
     "find": "検索",
     "replace": "置換",
     "openTerminal": "ファイルの場所でターミナルを開く",
-    "language": "言語"
+    "language": "言語",
+    "fontFamily": "フォント",
+    "systemMonospace": "システム標準（等幅）"
   },
   "languages": {
     "en": "英語",
