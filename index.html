@@ -10,8 +10,20 @@
 </head>
 <body>
   <nav id="menu"></nav>
-  <div id="tabs" role="tablist"></div>
-  <main id="editors"></main>
+  <div id="workspace">
+    <aside id="folder-pane" hidden>
+      <div class="folder-header">
+        <span id="folder-name"></span>
+        <button id="folder-refresh" type="button"></button>
+        <button id="folder-close" type="button"></button>
+      </div>
+      <div id="folder-entries"></div>
+    </aside>
+    <div id="editor-area">
+      <div id="tabs" role="tablist"></div>
+      <main id="editors"></main>
+    </div>
+  </div>
   <footer id="status"></footer>
 </body>
 </html>

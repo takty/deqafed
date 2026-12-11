@@ -7,6 +7,7 @@
     "tools": "Tools",
     "new": "New",
     "open": "Open...",
+    "openFolder": "Open Folder...",
     "save": "Save",
     "saveAs": "Save As...",
     "closeTab": "Close Tab",
@@ -46,6 +47,12 @@
     "untitled": "Untitled{number}.java",
     "close": "Close {name}"
   },
+  "folder": {
+    "label": "Folder",
+    "refresh": "Refresh folder",
+    "close": "Close folder",
+    "empty": "No folders or Java files"
+  },
   "dialogs": {
     "javaFiles": "Java files",
     "allFiles": "All files",
@@ -62,6 +69,8 @@
   "errors": {
     "loadEditor": "Failed to load the editor: {detail}",
     "readFile": "Failed to read the file: {detail}",
+    "readFolder": "Failed to read the folder: {detail}",
+    "readDroppedPath": "Failed to inspect the dropped item: {detail}",
     "saveFile": "Failed to save the file: {detail}",
     "fileAlreadyOpen": "That file is already open in another tab.",
     "fileDirectory": "Could not determine the file's directory.",

@@ -7,6 +7,7 @@
     "tools": "ツール",
     "new": "新規作成",
     "open": "開く...",
+    "openFolder": "フォルダを開く...",
     "save": "保存",
     "saveAs": "名前を付けて保存...",
     "closeTab": "タブを閉じる",
@@ -46,6 +47,12 @@
     "untitled": "無題{number}.java",
     "close": "{name} を閉じる"
   },
+  "folder": {
+    "label": "フォルダ",
+    "refresh": "フォルダを更新",
+    "close": "フォルダを閉じる",
+    "empty": "フォルダまたは Java ファイルがありません"
+  },
   "dialogs": {
     "javaFiles": "Java ファイル",
     "allFiles": "すべてのファイル",
@@ -62,6 +69,8 @@
   "errors": {
     "loadEditor": "エディターを読み込めませんでした（{detail}）",
     "readFile": "ファイルを読み込めませんでした（{detail}）",
+    "readFolder": "フォルダを読み込めませんでした（{detail}）",
+    "readDroppedPath": "ドロップされた項目を確認できませんでした（{detail}）",
     "saveFile": "ファイルを保存できませんでした（{detail}）",
     "fileAlreadyOpen": "そのファイルは別のタブですでに開いています。",
     "fileDirectory": "ファイルの場所を取得できませんでした。",

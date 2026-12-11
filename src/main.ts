@@ -40,6 +40,12 @@ interface OpenedFile {
   text: string;
 }
 
+interface FolderEntry {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+}
+
 interface DocumentTab {
   path: string | null;
   untitledNumber: number;
@@ -53,8 +59,14 @@ const menu = document.querySelector<HTMLElement>('#menu')!;
 const tabs = document.querySelector<HTMLElement>('#tabs')!;
 const editors = document.querySelector<HTMLElement>('#editors')!;
 const status = document.querySelector<HTMLElement>('#status')!;
+const folderPane = document.querySelector<HTMLElement>('#folder-pane')!;
+const folderName = document.querySelector<HTMLElement>('#folder-name')!;
+const folderEntries = document.querySelector<HTMLElement>('#folder-entries')!;
+const folderRefresh = document.querySelector<HTMLButtonElement>('#folder-refresh')!;
+const folderClose = document.querySelector<HTMLButtonElement>('#folder-close')!;
 const documents: DocumentTab[] = [];
 let active: DocumentTab;
+let folderPath: string | null = null;
 let busy = false;
 let closingWindow = false;
 type EditorModule = {
@@ -110,6 +122,7 @@ function setLanguage(next: Language): void {
   language = next;
   messages = resources[language];
   renderMenu();
+  renderFolderLabels();
   render();
   applyEditorSettings({ language });
 }
@@ -241,11 +254,115 @@ async function openFile(): Promise<void> {
   else await addTab(file.path, file.text);
 }
 
+function renderFolderLabels(): void {
+  folderPane.setAttribute('aria-label', messages.folder.label);
+  folderRefresh.title = messages.folder.refresh;
+  folderRefresh.setAttribute('aria-label', messages.folder.refresh);
+  folderClose.title = messages.folder.close;
+  folderClose.setAttribute('aria-label', messages.folder.close);
+  folderEntries.querySelectorAll('.folder-empty').forEach(element => {
+    element.textContent = messages.folder.empty;
+  });
+}
+
+function renderFolderEntries(entries: FolderEntry[]): HTMLElement {
+  const list = document.createElement('ul');
+  list.className = 'folder-list';
+  if (!entries.length) {
+    const empty = document.createElement('li');
+    empty.className = 'folder-empty';
+    empty.textContent = messages.folder.empty;
+    list.append(empty);
+  }
+  for (const entry of entries) {
+    const item = document.createElement('li');
+    if (entry.isDirectory) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = entry.name;
+      summary.title = entry.path;
+      details.append(summary);
+      let loaded = false;
+      let loading = false;
+      details.addEventListener('toggle', async () => {
+        if (!details.open || loaded || loading) return;
+        loading = true;
+        try {
+          const children = await invoke<FolderEntry[]>('list_folder', { path: entry.path });
+          details.append(renderFolderEntries(children));
+          loaded = true;
+        } catch (error) {
+          details.open = false;
+          window.alert(errorMessage(error));
+        } finally {
+          loading = false;
+        }
+      });
+      item.append(details);
+    } else {
+      const button = document.createElement('button');
+      button.className = 'folder-file';
+      button.type = 'button';
+      button.textContent = entry.name;
+      button.title = entry.path;
+      button.addEventListener('click', () => void run(() => openFolderFile(entry.path)));
+      item.append(button);
+    }
+    list.append(item);
+  }
+  return list;
+}
+
+async function openFolderFile(path: string): Promise<void> {
+  const existing = documents.find(tab => samePath(tab.path, path));
+  if (existing) {
+    activate(existing);
+    return;
+  }
+  const file = await invoke<OpenedFile>('read_dropped_file', { path });
+  await addTab(file.path, file.text);
+}
+
+async function openFolder(): Promise<void> {
+  const path = await invoke<string | null>('pick_folder');
+  if (!path) return;
+  await showFolder(path);
+}
+
+async function showFolder(path: string): Promise<void> {
+  const entries = await invoke<FolderEntry[]>('list_folder', { path });
+  folderPath = path;
+  folderName.textContent = fileName(path);
+  folderName.title = path;
+  folderEntries.replaceChildren(renderFolderEntries(entries));
+  folderPane.hidden = false;
+  active?.editor.refresh();
+}
+
+async function refreshFolder(): Promise<void> {
+  const path = folderPath;
+  if (!path) return;
+  const entries = await invoke<FolderEntry[]>('list_folder', { path });
+  if (folderPath === path) folderEntries.replaceChildren(renderFolderEntries(entries));
+}
+
+folderRefresh.textContent = '↻';
+folderRefresh.addEventListener('click', () => void run(refreshFolder));
+folderClose.textContent = '×';
+folderClose.addEventListener('click', () => {
+  folderPath = null;
+  folderPane.hidden = true;
+  folderEntries.replaceChildren();
+  active?.editor.refresh();
+  active?.editor.focus();
+});
+renderFolderLabels();
+
 function isEmptyTab(tab: DocumentTab): boolean {
   return tab.path === null && tab.editor.getValue() === '' && !dirty(tab);
 }
 
-async function openDroppedFiles(paths: string[]): Promise<void> {
+async function openPaths(paths: string[]): Promise<void> {
   const errors: string[] = [];
   for (const path of paths) {
     const existing = documents.find(tab => samePath(tab.path, path));
@@ -254,6 +371,10 @@ async function openDroppedFiles(paths: string[]): Promise<void> {
       continue;
     }
     try {
+      if (await invoke<boolean>('dropped_path_is_directory', { path })) {
+        await showFolder(path);
+        continue;
+      }
       const file = await invoke<OpenedFile>('read_dropped_file', { path });
       const emptyTab = isEmptyTab(active) ? active : documents.find(isEmptyTab);
       await addTab(file.path, file.text, emptyTab);
@@ -349,6 +470,7 @@ function renderMenu(): void {
   renderMenuGroup(labels.file, [
     { label: labels.new, shortcut: 'Ctrl+N', action: () => addTab() },
     { label: labels.open, shortcut: 'Ctrl+O', action: openFile },
+    { label: labels.openFolder, action: openFolder },
     { label: labels.save, shortcut: 'Ctrl+S', action: () => save(active) },
     { label: labels.saveAs, shortcut: 'Ctrl+Shift+S', action: () => save(active, true) },
     null,
@@ -580,5 +702,6 @@ await getCurrentWindow().onCloseRequested(event => {
 });
 await run(() => addTab());
 await getCurrentWindow().onDragDropEvent(({ payload }) => {
-  if (payload.type === 'drop') void run(() => openDroppedFiles(payload.paths));
+  if (payload.type === 'drop') void run(() => openPaths(payload.paths));
 });
+await run(async () => openPaths(await invoke<string[]>('startup_paths')));

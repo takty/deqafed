@@ -27,7 +27,7 @@ Run `yarn build` to create the release executable at `src-tauri/target/release/D
 
 ## Usage
 
-Use the File menu to create, open, save, and close tabs. Deqafed asks before closing a tab or window with unsaved changes. Choose an installed monospaced font from the Views menu. Font discovery uses standard system font directories on Windows, macOS, and Linux. The Tools menu opens Command Prompt in the current file's directory on Windows; save a new file before using this command.
+Use the File menu to create, open, save, and close tabs, or open a folder in the left pane. You can also drag and drop files and folders into the window or onto the Deqafed executable; when multiple folders are dropped, the last one is shown. Expand its subfolders and click a Java file to open it in a tab. Use the pane's refresh button to reload its contents or its close button to hide it without closing tabs. Directory and file symlinks are not listed. Deqafed asks before closing a tab or window with unsaved changes. Choose an installed monospaced font from the Views menu. Font discovery uses standard system font directories on Windows, macOS, and Linux. The Tools menu opens Command Prompt in the current file's directory on Windows; save a new file before using this command.
 
 Files are read and written as UTF-8. If a file contains CRLF line endings, CRLF is used when saving it. Java completion and formatting are not yet implemented in opticm.
 
