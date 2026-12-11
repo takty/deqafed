@@ -446,6 +446,7 @@ type MenuItem = {
   label: string;
   shortcut?: string;
   option?: EditorOption;
+  isDisabled?: () => boolean;
   action: () => void | Promise<unknown>;
 } | null;
 
@@ -524,7 +525,7 @@ function renderMenu(): void {
     setLanguage,
   ));
   renderMenuGroup(labels.tools, [
-    { label: labels.openTerminal, action: async () => {
+    { label: labels.openTerminal, isDisabled: () => !active?.path, action: async () => {
       if (!active.path) {
         window.alert(messages.status.saveFirst);
         return;
@@ -633,15 +634,19 @@ function renderMenuGroup(name: string, items: MenuItem[]): HTMLDivElement {
   button.className = 'menu-button';
   button.textContent = name;
   const optionEntries = new Map<EditorOption, HTMLButtonElement>();
+  const disabledEntries: { entry: HTMLButtonElement; isDisabled: () => boolean }[] = [];
   button.addEventListener('click', event => {
     event.stopPropagation();
     const wasOpen = group.classList.contains('open');
     closeMenus();
-    if (!wasOpen && optionEntries.size) {
+    if (!wasOpen) {
       const settings = active?.editor.getSettings();
       for (const [option, entry] of optionEntries) {
         entry.setAttribute('aria-checked', String(settings?.[option] ?? false));
         entry.disabled = !settings || (option === 'closeBraces' && !settings.closeBrackets);
+      }
+      for (const { entry, isDisabled } of disabledEntries) {
+        entry.disabled = isDisabled();
       }
     }
     group.classList.toggle('open', !wasOpen);
@@ -660,6 +665,10 @@ function renderMenuGroup(name: string, items: MenuItem[]): HTMLDivElement {
     }
     const entry = document.createElement('button');
     entry.className = 'menu-item';
+    if (item.isDisabled) {
+      entry.disabled = item.isDisabled();
+      disabledEntries.push({ entry, isDisabled: item.isDisabled });
+    }
     if (item.option) {
       entry.setAttribute('role', 'menuitemcheckbox');
       if (item.option === 'closeBraces') entry.classList.add('menu-item-indented');
